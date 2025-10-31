@@ -1,0 +1,155 @@
+name: firecrawl_and_n8n
+
+# x-common-service: &common-service
+  # NOTE: If you don't want to build the service locally,
+  # uncomment the build: statement and comment out the image: statement
+  # image: ghcr.io/mendableai/firecrawl
+  # build:
+  #   context: ..
+  #   dockerfile: firecrawl/apps/api/Dockerfile
+
+  # ulimits:
+  #   nofile:
+  #     soft: 65535
+  #     hard: 65535
+  # networks:
+  #   - backend
+  # extra_hosts:
+  #   - "host.docker.internal:host-gateway"
+
+x-common-env: &common-env
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+  REDIS_RATE_LIMIT_URL: ${REDIS_URL:-redis://redis:6379}
+  PLAYWRIGHT_MICROSERVICE_URL: ${PLAYWRIGHT_MICROSERVICE_URL:-http://playwright-service:3000/scrape}
+  USE_DB_AUTHENTICATION: ${USE_DB_AUTHENTICATION}
+  OPENAI_API_KEY: ${OPENAI_API_KEY}
+  OPENAI_BASE_URL: ${OPENAI_BASE_URL}
+  MODEL_NAME: ${MODEL_NAME}
+  MODEL_EMBEDDING_NAME: ${MODEL_EMBEDDING_NAME} 
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL} 
+  SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
+  BULL_AUTH_KEY: ${BULL_AUTH_KEY}
+  TEST_API_KEY: ${TEST_API_KEY}
+  POSTHOG_API_KEY: ${POSTHOG_API_KEY}
+  POSTHOG_HOST: ${POSTHOG_HOST}
+  SUPABASE_ANON_TOKEN: ${SUPABASE_ANON_TOKEN}
+  SUPABASE_URL: ${SUPABASE_URL}
+  SUPABASE_SERVICE_TOKEN: ${SUPABASE_SERVICE_TOKEN}
+  SELF_HOSTED_WEBHOOK_URL: ${SELF_HOSTED_WEBHOOK_URL}
+  SERPER_API_KEY: ${SERPER_API_KEY}
+  SEARCHAPI_API_KEY: ${SEARCHAPI_API_KEY}
+  LOGGING_LEVEL: ${LOGGING_LEVEL}
+  PROXY_SERVER: ${PROXY_SERVER}
+  PROXY_USERNAME: ${PROXY_USERNAME}
+  PROXY_PASSWORD: ${PROXY_PASSWORD}
+  SEARXNG_ENDPOINT: ${SEARXNG_ENDPOINT}
+  SEARXNG_ENGINES: ${SEARXNG_ENGINES}
+  SEARXNG_CATEGORIES: ${SEARXNG_CATEGORIES}
+
+services:
+  # playwright-service:
+  #   # NOTE: If you don't want to build the service locally,
+  #   # uncomment the build: statement and comment out the image: statement
+  #   # image: ghcr.io/mendableai/playwright-service:latest
+  #   build:
+  #     context: ..
+  #     dockerfile: firecrawl/apps/playwright-service-ts/Dockerfile
+  #   environment:
+  #     PORT: 3000
+  #     PROXY_SERVER: ${PROXY_SERVER}
+  #     PROXY_USERNAME: ${PROXY_USERNAME}
+  #     PROXY_PASSWORD: ${PROXY_PASSWORD}
+  #     BLOCK_MEDIA: ${BLOCK_MEDIA}
+  #   networks:
+  #     - backend
+
+  # api:
+  #   <<: *common-service
+  #   environment:
+  #     <<: *common-env
+  #     HOST: "0.0.0.0"
+  #     PORT: ${INTERNAL_PORT:-3002}
+  #     FLY_PROCESS_GROUP: app
+  #     ENV: local
+  #   depends_on:
+  #     - redis
+  #     - playwright-service
+  #   ports:
+  #     - "${PORT:-3002}:${INTERNAL_PORT:-3002}"
+  #   command: [ "pnpm", "run", "start:production" ]
+
+  # worker:
+  #   <<: *common-service
+  #   environment:
+  #     <<: *common-env
+  #     FLY_PROCESS_GROUP: worker
+  #     ENV: local
+  #   depends_on:
+  #     - redis
+  #     - playwright-service
+  #     - api
+  #   command: [ "pnpm", "run", "workers" ]
+
+  # redis:
+  #   # NOTE: If you want to use Valkey (open source) instead of Redis (source available),
+  #   # uncomment the Valkey statement and comment out the Redis statement.
+  #   # Using Valkey with Firecrawl is untested and not guaranteed to work. Use with caution.
+  #   image: redis:alpine
+  #   # image: valkey/valkey:alpine
+
+  #   networks:
+  #     - backend
+  #   command: redis-server --bind 0.0.0.0
+
+  # New Service 1: LangGraph Agent (Your Custom Python Code)
+  langgraph:
+    build:
+      context: ../src/langgraph_agent
+      dockerfile: Dockerfile
+    container_name: langgraph_sample_agent
+    environment:
+      # Use the internal Docker service name for Firecrawl
+      - FIRECRAWL_API_URL=http://api:3002
+      # Pass API keys or other needed environment variables
+      - FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - REACT_UI_URL=${REACT_UI_URL} # URL to send final scraped data to
+    ports:
+      - "8005:8000" # Expose a port if you build a FastAPI/Webhook API for it
+    volumes:
+      - ./langgraph_agent:/app
+    depends_on:
+      - api # Ensure Firecrawl API is running
+    networks:
+      - shared_net
+
+  # New Service 2: n8n Workflow Automation
+  n8n:
+    image: n8nio/n8n
+    restart: always
+    container_name: n8n_workflow
+    ports:
+      - "5678:5678" # n8n Web UI
+    volumes:
+      - n8n_data:/home/node/.n8n # Persist n8n data
+    environment:
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      # Internal URL to firecrawl for the n8n-firecrawl node
+      - FIRECRAWL_API_URL=http://api:3002
+      - FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY}
+      # URL for n8n to connect to your LangGraph service
+      - LANGGRAPH_WEBHOOK_URL=http://langgraph:8000/start_scrape
+    depends_on:
+      - api # Ensure Firecrawl API is running
+
+networks:
+  shared_net:
+    external: true
+  backend:
+    driver: bridge
+# Add a named volume for n8n data persistence
+volumes:
+  n8n_data:
+    driver: local

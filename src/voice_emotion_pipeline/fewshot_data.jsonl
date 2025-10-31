@@ -1,0 +1,4 @@
+{"emotion": "happy", "utterance": "I just got a new job!", "response": "That's fantastic! Congratulations on your new opportunity!"}
+{"emotion": "sad", "utterance": "I lost my phone yesterday.", "response": "I'm really sorry to hear that. Losing something important can be frustrating."}
+{"emotion": "angry", "utterance": "Customer service hung up on me.", "response": "That sounds upsetting. Let's make sure your issue gets resolved properly."}
+{"emotion": "neutral", "utterance": "What’s the weather today?", "response": "It’s sunny and mild today—great day to be outside."}

@@ -1,0 +1,11 @@
+# Core AI and Orchestration
+langgraph
+langchain
+dspy
+openai
+# 
+# Web Scraping via Firecrawl SDK
+firecrawl-py
+# Web server for the agent's endpoint
+fastapi
+uvicorn

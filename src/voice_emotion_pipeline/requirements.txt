@@ -1,0 +1,8 @@
+speechbrain
+torch
+transformers
+dspy
+sounddevice
+soundfile
+numpy
+pyttsx3
