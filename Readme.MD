@@ -20,12 +20,50 @@ docker builder prune -af
 docker compose down -v
 
 ```
+
 ```
+
 docker compose \
   -f firecrawl/docker-compose.yaml \
   -f src/docker-compose.yaml \
   up --build
 
+```
+
+##### Check and create network
+
+```
+docker network ls
+docker ps
+
+
+docker network create shared_net
+docker network create firecrawl_n8n_shared
+```
+
+
+##### Remove all
+```
+docker compose \
+  -f firecrawl/docker-compose.yaml \
+  -f src/docker-compose.yaml \
+down --remove-orphans
+```
+
+
+#### Command
+
+```
+docker ps
+docker logs -f ac03c5effcbc
+docker inspect b6d3975169ff
+
+
+http://localhost:5678/setup
+
+http://localhost:5678/settings/usage
+
+curl -X POST http://localhost:3002/api/v1/scrape   -H "Content-Type: application/json"   -d '{"url":"https://www.amazon.com"}'
 ```
 my_agent_app/
 ├── app.py

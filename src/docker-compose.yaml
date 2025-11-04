@@ -136,6 +136,7 @@ services:
       - N8N_HOST=${N8N_HOST:-localhost}
       - N8N_PORT=5678
       - N8N_PROTOCOL=http
+      - N8N_LICENSE=30b646aa-72f6-45b9-9844-d48c9db739f4
       # Internal URL to firecrawl for the n8n-firecrawl node
       - FIRECRAWL_API_URL=http://api:3002
       - FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY}
@@ -143,8 +144,12 @@ services:
       - LANGGRAPH_WEBHOOK_URL=http://langgraph:8000/start_scrape
     depends_on:
       - api # Ensure Firecrawl API is running
+    networks:
+      - shared_net # <-- This MUST be here.
 
 networks:
+  firecrawl_n8n_shared:
+    external: true # Tells Compose to use the network we created manually
   shared_net:
     external: true
   backend:
